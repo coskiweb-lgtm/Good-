@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Runner</title>
+
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: #050510;
+        font-family: Arial, sans-serif;
+        color: white;
+    }
+
+    canvas {
+        display: block;
+    }
+
+    #ui {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        font-size: 18px;
+    }
+
+    #gameOver {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        display: none;
+    }
+
+    button {
+        padding: 10px 20px;
+        border: none;
+        background: cyan;
+        color: black;
+        font-size: 16px;
+        cursor: pointer;
+        box-shadow: 0 0 10px cyan;
+    }
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="ui">Score: <span id="score">0</span></div>
+
+<div id="gameOver">
+    <h1>Game Over</h1>
+    <p id="finalScore"></p>
+    <button onclick="restart()">Restart</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let gravity = 0.6;
+let speed = 6;
+let score = 0;
+let gameRunning = true;
+
+const player = {
+    x: 100,
+    y: canvas.height - 150,
+    width: 40,
+    height: 60,
+    dy: 0,
+    jumping: false,
+    sliding: false
+};
+
+let obstacles = [];
+
+function spawnObstacle() {
+    const type = Math.random() > 0.5 ? "low" : "high";
+
+    obstacles.push({
+        x: canvas.width,
+        width: 40,
+        height: type === "low" ? 40 : 80,
+        y: type === "low" ? canvas.height - 120 : canvas.height - 200,
+        type
+    });
+}
+
+setInterval(() => {
+    if (gameRunning) spawnObstacle();
+}, 1200);
+
+function update() {
+    if (!gameRunning) return;
+
+    player.dy += gravity;
+    player.y += player.dy;
+
+    if (player.y > canvas.height - 150) {
+        player.y = canvas.height - 150;
+        player.dy = 0;
+        player.jumping = false;
+    }
+
+    obstacles.forEach((obs, index) => {
+        obs.x -= speed;
+
+        // Collision
+        if (
+            player.x < obs.x + obs.width &&
+            player.x + player.width > obs.x &&
+            player.y < obs.y + obs.height &&
+            player.y + player.height > obs.y
+        ) {
+            endGame();
+        }
+
+        if (obs.x + obs.width < 0) {
+            obstacles.splice(index, 1);
+            score++;
+        }
+    });
+
+    speed += 0.002;
+}
+
+function drawPlayer() {
+    ctx.fillStyle = "cyan";
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "cyan";
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+}
+
+function drawObstacles() {
+    ctx.fillStyle = "magenta";
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "magenta";
+
+    obstacles.forEach(obs => {
+        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+    });
+}
+
+function drawGround() {
+    ctx.strokeStyle = "purple";
+    ctx.beginPath();
+
+    for (let i = 0; i < canvas.width; i += 40) {
+        ctx.moveTo(i, canvas.height - 80);
+        ctx.lineTo(i, canvas.height);
+    }
+
+    ctx.stroke();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    drawGround();
+    drawPlayer();
+    drawObstacles();
+
+    document.getElementById("score").innerText = score;
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+
+function jump() {
+    if (!player.jumping) {
+        player.dy = -12;
+        player.jumping = true;
+    }
+}
+
+function slide(start) {
+    if (start) {
+        player.height = 30;
+        player.sliding = true;
+    } else {
+        player.height = 60;
+        player.sliding = false;
+    }
+}
+
+function endGame() {
+    gameRunning = false;
+    document.getElementById("gameOver").style.display = "block";
+    document.getElementById("finalScore").innerText = "Score: " + score;
+}
+
+function restart() {
+    location.reload();
+}
+
+document.addEventListener("keydown", e => {
+    if (e.code === "Space") jump();
+    if (e.code === "ArrowDown") slide(true);
+});
+
+document.addEventListener("keyup", e => {
+    if (e.code === "ArrowDown") slide(false);
+});
+
+// Mobile controls
+canvas.addEventListener("touchstart", () => jump());
+canvas.addEventListener("touchend", () => slide(false));
+canvas.addEventListener("touchmove", () => slide(true));
+
+</script>
+
+</body>
+</html>
